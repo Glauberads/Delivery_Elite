@@ -594,131 +594,74 @@ export function FloatingCart({
         deliveryAddress = addressParts.join(", ");
       }
 
-      // Prepare order data
-      const orderData = {
-        tenant_id: tenantId,
-        customer_name: data.name,
-        customer_phone: formattedPhone, // Usar o número formatado com o código do país
-        payment_method: paymentMethodId, // Usar o ID diretamente
-        payment_status: "pending",
-        status: "pending",
-        notes: data.notes || null,
-        subtotal: subtotal,
-        total: total,
-        delivery_fee: deliveryFee,
-        discount: 0,
-        order_type: data.orderType,
-        table_number: data.orderType === "instore" ? data.tableNumber : null,
-        delivery_address:
-          data.orderType === "delivery" ? deliveryAddress : null,
-        delivery_region_id: deliveryRegionId,
-      };
+      // Criar pedido atomicamente no servidor via RPC (calcula preços/frete e grava itens em 1 transação)
+      const rpcItems = cartItems.map((item) => {
+        const fractionalIds: string[] = [];
+        const regularAddons: Array<{ addon_id: string; quantity: number }> = [];
 
-      // Insert order into database
-      const { data: createdOrder, error: orderError } = await supabase
-        .from("orders")
-        .insert([orderData])
-        .select();
+        for (const addon of item.selectedAddons || []) {
+          if (!addon.id) continue;
+          const behavior = String(addon.groupBehavior ?? "").toLowerCase();
+          if (behavior === "fractional" || behavior === "flavor_mix") {
+            fractionalIds.push(addon.id);
+          } else {
+            regularAddons.push({
+              addon_id: addon.id,
+              quantity: addon.quantity || 1,
+            });
+          }
+        }
+
+        const productWithVariation = item.product as Product & { selectedVariationId?: string };
+
+        return {
+          product_id: item.product.id,
+          variation_id: productWithVariation.selectedVariationId || null,
+          quantity: item.quantity,
+          notes: item.notes || null,
+          addons: regularAddons,
+          fractional_addon_ids: fractionalIds,
+        };
+      });
+
+      const { data: createdOrderRaw, error: orderError } = await supabase.rpc(
+        "create_public_order" as never,
+        {
+          p_tenant_id: tenantId,
+          p_customer_name: data.name,
+          p_customer_phone: formattedPhone,
+          p_payment_method: paymentMethodId,
+          p_order_type: data.orderType,
+          p_table_number: data.orderType === "instore" ? data.tableNumber || null : null,
+          p_delivery_address: data.orderType === "delivery" ? deliveryAddress : null,
+          p_delivery_region_id: deliveryRegionId,
+          p_notes: data.notes || null,
+          p_items: rpcItems,
+        } as never
+      );
 
       if (orderError) {
-        throw new Error(`[orders] ${orderError.message}`);
+        throw new Error(`[create_public_order] ${orderError.message}`);
       }
 
-      let orderId = null;
-      if (createdOrder && createdOrder.length > 0) {
-        orderId = createdOrder[0].id;
-        console.log("Pedido criado com ID:", orderId);
-        setOrderCreatedId(orderId); // Armazenar o ID do pedido criado
+      const createdOrder = createdOrderRaw as {
+        id?: string;
+        number?: string | null;
+      } | null;
 
-        // Salvar o ID do pedido no localStorage
-        saveOrderIdToLocalStorage(orderId);
-      } else {
+      const orderId = createdOrder?.id ?? null;
+      if (!orderId) {
         throw new Error(
           "Falha ao criar pedido. Nenhum ID de pedido retornado."
         );
       }
 
-      // Insert order items
-      for (const item of cartItems) {
-        // Calcular o preço unitário e total corretamente
-        const basePrice = item.product.price;
-
-        // Calcular o preço dos adicionais
-        const addonsTotalPrice = (item.selectedAddons || []).reduce(
-          (sum, addon) => {
-            const behavior = String(addon.groupBehavior ?? "").toLowerCase();
-            if (behavior === "fractional" || behavior === "flavor_mix") {
-              return sum;
-            }
-            return sum + addon.price * (addon.quantity || 1);
-          },
-          0
-        );
-
-        // Preço total por unidade (produto base + adicionais)
-        const unitPriceWithAddons = basePrice + addonsTotalPrice;
-
-        // Preço total do item (incluindo quantidade)
-        const totalItemPrice = unitPriceWithAddons * item.quantity;
-
-        const orderItemId = crypto.randomUUID();
-
-        // Insert order item
-        const { error: itemError } = await supabase
-          .from("order_items")
-          .insert({
-            id: orderItemId,
-            tenant_id: tenantId,
-            order_id: orderId,
-            product_id: item.product.id,
-            quantity: item.quantity,
-            unit_price: Number(unitPriceWithAddons.toFixed(2)),
-            total_price: Number(totalItemPrice.toFixed(2)),
-            notes: item.notes || null,
-          });
-
-        if (itemError) {
-          throw new Error(`[order_items] ${itemError.message}`);
-        }
-
-        // Insert order item addons if any
-        if (item.selectedAddons && item.selectedAddons.length > 0) {
-          const addonsToInsert = item.selectedAddons
-            .filter((addon) => {
-              const behavior = String(addon.groupBehavior ?? "").toLowerCase();
-              if (behavior === "fractional" || behavior === "flavor_mix") {
-                return false;
-              }
-              return Boolean(addon.id);
-            })
-            .map((addon) => ({
-              tenant_id: tenantId,
-              order_item_id: orderItemId,
-              addon_id: addon.id,
-              quantity: addon.quantity || 1,
-              unit_price: Number(addon.price.toFixed(2)),
-              total_price: Number(
-                (addon.price * (addon.quantity || 1)).toFixed(2)
-              ),
-            }));
-
-          if (addonsToInsert.length === 0) {
-            continue;
-          }
-
-          const { error: addonsError } = await supabase
-            .from("order_item_addons")
-            .insert(addonsToInsert);
-
-          if (addonsError) {
-            throw new Error(`[order_item_addons] ${addonsError.message}`);
-          }
-        }
-      }
+      setOrderCreatedId(orderId);
+      saveOrderIdToLocalStorage(orderId);
 
       // Generate order number from created order
       setOrderNumber(
-        createdOrder[0].number ||
+        createdOrder?.number ||
           String(Math.floor(10000 + Math.random() * 90000))
       );
 

@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -7,44 +8,49 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { PrivateRoute } from "./components/auth/PrivateRoute";
 import { SuperAdminRoute } from "./components/auth/SuperAdminRoute";
 import { ThemeProvider } from "next-themes";
-
-// Páginas públicas
-import Login from "./pages/Login";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-import Home from "./pages/Home";
-import TrackOrder from "./pages/TrackOrder";
-import NotFound from "./pages/NotFound";
-import Index from "./pages/Index";
 import { AnalyticsInjector } from "./components/AnalyticsInjector";
 import { DomainResolver } from "./components/DomainResolver";
-import DriverTracker from "./pages/tracker/DriverTracker";
+
+// Páginas públicas (lazy-loaded para reduzir o bundle inicial do cardápio)
+const Login = lazy(() => import("./pages/Login"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const Home = lazy(() => import("./pages/Home"));
+const TrackOrder = lazy(() => import("./pages/TrackOrder"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const DriverTracker = lazy(() => import("./pages/tracker/DriverTracker"));
 
 // Páginas de tenant (restaurante)
-import Dashboard from "./pages/Dashboard";
-import Products from "./pages/Products";
-import Orders from "./pages/Orders";
-import Deliveries from "./pages/Deliveries";
-import Users from "./pages/Users";
-import PDV from "./pages/PDV";
-import Reports from "./pages/Reports";
-import Customization from "./pages/Customization";
-import Profile from "./pages/settings/Profile";
-import TenantProfile from "./pages/tenant/Profile";
-import TenantSettings from "./pages/tenant/Settings";
-import MarketingSettings from "./pages/settings/MarketingSettings";
-import Radar from "./pages/radar/Radar";
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Products = lazy(() => import("./pages/Products"));
+const Orders = lazy(() => import("./pages/Orders"));
+const Deliveries = lazy(() => import("./pages/Deliveries"));
+const Users = lazy(() => import("./pages/Users"));
+const PDV = lazy(() => import("./pages/PDV"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Customization = lazy(() => import("./pages/Customization"));
+const Profile = lazy(() => import("./pages/settings/Profile"));
+const TenantProfile = lazy(() => import("./pages/tenant/Profile"));
+const TenantSettings = lazy(() => import("./pages/tenant/Settings"));
+const MarketingSettings = lazy(() => import("./pages/settings/MarketingSettings"));
+const Radar = lazy(() => import("./pages/radar/Radar"));
 
-// Páginas de Super Admin (criadas na Fase 4)
-import SuperAdminLayout from "./pages/superadmin/SuperAdminLayout";
-import SuperAdminDashboard from "./pages/superadmin/SuperAdminDashboard";
-import SuperAdminRestaurants from "./pages/superadmin/SuperAdminRestaurants";
-import SuperAdminBilling from "./pages/superadmin/SuperAdminBilling";
-import SuperAdminTeam from "./pages/superadmin/SuperAdminTeam";
-import SuperAdminMarketing from "./pages/superadmin/SuperAdminMarketing";
-import SuperAdminIntegrations from "./pages/superadmin/SuperAdminIntegrations";
-import SuperAdminPlans from "./pages/superadmin/SuperAdminPlans";
-import SuperAdminLogs from "./pages/superadmin/SuperAdminLogs";
+// Páginas de Super Admin
+const SuperAdminLayout = lazy(() => import("./pages/superadmin/SuperAdminLayout"));
+const SuperAdminDashboard = lazy(() => import("./pages/superadmin/SuperAdminDashboard"));
+const SuperAdminRestaurants = lazy(() => import("./pages/superadmin/SuperAdminRestaurants"));
+const SuperAdminBilling = lazy(() => import("./pages/superadmin/SuperAdminBilling"));
+const SuperAdminTeam = lazy(() => import("./pages/superadmin/SuperAdminTeam"));
+const SuperAdminMarketing = lazy(() => import("./pages/superadmin/SuperAdminMarketing"));
+const SuperAdminIntegrations = lazy(() => import("./pages/superadmin/SuperAdminIntegrations"));
+const SuperAdminPlans = lazy(() => import("./pages/superadmin/SuperAdminPlans"));
+const SuperAdminLogs = lazy(() => import("./pages/superadmin/SuperAdminLogs"));
+
+const PageLoader = () => (
+  <div className="min-h-screen flex items-center justify-center">
+    <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+  </div>
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,7 +70,8 @@ function App() {
           <BrowserRouter>
             <AuthProvider>
               <AnalyticsInjector />
-              <Routes>
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
               {/* ── Rotas Públicas ────────────────────────────── */}
               <Route path="/" element={<DomainResolver />} />
               <Route path="/login" element={<Login />} />
@@ -119,6 +126,7 @@ function App() {
               {/* ── 404 ──────────────────────────────────────── */}
               <Route path="*" element={<NotFound />} />
               </Routes>
+              </Suspense>
             </AuthProvider>
           </BrowserRouter>
         </ThemeProvider>

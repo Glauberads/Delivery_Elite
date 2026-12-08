@@ -36,7 +36,7 @@ import {
   BadgeAlert,
   Loader2,
 } from "lucide-react";
-import { useOrders, usePaymentMethods, usePaginatedOrders } from "@/hooks/useOrders";
+import { useOrderCounts, usePaymentMethods, usePaginatedOrders, fetchOrderById } from "@/hooks/useOrders";
 import { useOrderStatuses } from "@/hooks/useOrderStatuses";
 import { CreateOrderDialog } from "@/components/orders/CreateOrderDialog";
 import { Order, OrderStatus, PaymentStatus } from "@/types";
@@ -96,8 +96,11 @@ export default function Orders() {
     statusFilter
   });
   
-  // Manter hook original para estatísticas (sem paginação)
-  const { data: allOrders = [] } = useOrders();
+  // Estatísticas leves via count (sem baixar todos os pedidos históricos)
+  const { data: orderCounts = { pending: 0, completed: 0, canceled: 0 } } = useOrderCounts({
+    searchQuery,
+    statusFilter,
+  });
   const { data: paymentMethods = [] } = usePaymentMethods();
   const queryClient = useQueryClient();
   const accessBlocked =
@@ -130,22 +133,6 @@ export default function Orders() {
   // Filtrar pedidos logicamente excluídos
   const filteredOrders = orders.filter((order) => {
     return !order.number.startsWith("DELETED_");
-  });
-  
-  // Para estatísticas, usar todos os pedidos filtrados
-  const allFilteredOrders = allOrders.filter((order) => {
-    if (order.number.startsWith("DELETED_")) return false;
-    
-    const matchesSearch =
-      order.id.includes(searchQuery) ||
-      order.number.includes(searchQuery) ||
-      order.customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.customer.phone.includes(searchQuery);
-
-    const matchesStatus =
-      statusFilter === "all" || order.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
   });
 
   const updateOrderStatus = async (orderId: string, status: OrderStatus) => {
@@ -335,17 +322,9 @@ export default function Orders() {
     }, 100);
   };
 
-  const pendingOrdersCount = allFilteredOrders.filter((order) =>
-    ["pending", "confirmed", "preparing"].includes(order.status)
-  ).length;
-
-  const completedOrdersCount = allFilteredOrders.filter((order) =>
-    ["delivered", "ready"].includes(order.status)
-  ).length;
-
-  const canceledOrdersCount = allFilteredOrders.filter(
-    (order) => order.status === "canceled"
-  ).length;
+  const pendingOrdersCount = orderCounts.pending;
+  const completedOrdersCount = orderCounts.completed;
+  const canceledOrdersCount = orderCounts.canceled;
   
   // Funções de paginação
   const handlePageChange = (page: number) => {
@@ -365,20 +344,30 @@ export default function Orders() {
   React.useEffect(() => {
     const orderId = searchParams.get("orderId");
 
-    if (!orderId || allOrders.length === 0) {
+    if (!orderId || !user?.tenantId) {
       return;
     }
 
-    const targetOrder = allOrders.find((order) => order.id === orderId);
-
-    if (!targetOrder) {
+    const inCurrentPage = orders.find((order) => order.id === orderId);
+    if (inCurrentPage) {
+      setActiveTab("table");
+      setSelectedOrder(inCurrentPage);
+      setIsViewDialogOpen(true);
       return;
     }
 
-    setActiveTab("table");
-    setSelectedOrder(targetOrder);
-    setIsViewDialogOpen(true);
-  }, [allOrders, searchParams]);
+    let cancelled = false;
+    fetchOrderById(user.tenantId, orderId).then((targetOrder) => {
+      if (cancelled || !targetOrder) return;
+      setActiveTab("table");
+      setSelectedOrder(targetOrder);
+      setIsViewDialogOpen(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [orders, searchParams, user?.tenantId]);
 
   // Renderização do modal de visualização do pedido
   const renderOrderViewDialog = () => {

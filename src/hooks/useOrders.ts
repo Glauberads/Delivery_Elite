@@ -286,6 +286,82 @@ export function usePaginatedOrders({
   });
 }
 
+export function useOrderCounts({
+  searchQuery = "",
+  statusFilter = "all",
+}: {
+  searchQuery?: string;
+  statusFilter?: string;
+} = {}) {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ["orders", "counts", searchQuery, statusFilter, user?.tenantId],
+    enabled: !!user?.tenantId,
+    queryFn: async () => {
+      const buildCountQuery = (statuses: string[]) => {
+        let q = supabase
+          .from("orders")
+          .select("*", { count: "exact", head: true })
+          .eq("tenant_id", user!.tenantId!)
+          .not("number", "like", "DELETED_%");
+
+        if (searchQuery) {
+          q = q.or(
+            `id.ilike.%${searchQuery}%,number.ilike.%${searchQuery}%,customer_name.ilike.%${searchQuery}%,customer_phone.ilike.%${searchQuery}%`
+          );
+        }
+
+        if (statusFilter !== "all") {
+          const matching = statuses.filter((s) => s === statusFilter);
+          if (matching.length === 0) return Promise.resolve({ count: 0, error: null });
+          q = q.in("status", matching);
+        } else {
+          q = q.in("status", statuses);
+        }
+
+        return q;
+      };
+
+      const [pendingRes, completedRes, canceledRes] = await Promise.all([
+        buildCountQuery(["pending", "confirmed", "preparing"]),
+        buildCountQuery(["delivered", "ready"]),
+        buildCountQuery(["canceled"]),
+      ]);
+
+      return {
+        pending: pendingRes.count || 0,
+        completed: completedRes.count || 0,
+        canceled: canceledRes.count || 0,
+      };
+    },
+  });
+}
+
+export async function fetchOrderById(tenantId: string, orderId: string): Promise<Order | null> {
+  const { data, error } = await supabase
+    .from("orders")
+    .select(
+      `
+      *,
+      items:order_items(
+        *,
+        product:products(*),
+        addons:order_item_addons(
+          *,
+          addon:product_addons(*)
+        )
+      )
+    `
+    )
+    .eq("tenant_id", tenantId)
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return mapOrderFromDB(data as unknown as OrderFromDB);
+}
+
 export function usePaymentMethods() {
   const { user } = useAuth();
 

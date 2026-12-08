@@ -21,6 +21,7 @@ import { ProductAddonList } from "@/components/products/ProductAddonList";
 import { ModifierGroupManager } from "@/components/products/ModifierGroupManager";
 import type { Product as ProductCardProduct } from "@/components/products/ProductCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
 import { DropResult } from "@hello-pangea/dnd";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -70,12 +71,14 @@ export default function Products() {
   const [editingProduct, setEditingProduct] = useState<EditingProduct | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const tenantId = user?.tenantId;
 
   // Fetch categories
   const { data: categories = [], refetch: refetchCategories } = useQuery<CategoryOption[]>({
-    queryKey: ["categories"],
+    queryKey: ["categories", tenantId],
+    enabled: !!tenantId,
     queryFn: async () => {
-      const { data: tenantId } = await supabase.rpc('get_my_tenant_id');
       const { data, error } = await supabase
         .from("categories")
         .select("*")
@@ -97,9 +100,9 @@ export default function Products() {
 
   // Fetch products
   const { data: products = [], refetch: refetchProducts } = useQuery<ProductCardProduct[]>({
-    queryKey: ["products"],
+    queryKey: ["products", tenantId],
+    enabled: !!tenantId,
     queryFn: async () => {
-      const { data: tenantId } = await supabase.rpc('get_my_tenant_id');
       
       const query = supabase.from("products").select(`
           *,
@@ -197,36 +200,13 @@ export default function Products() {
     }
   };
 
-  const { data: productCount = 0 } = useQuery({
-    queryKey: ["productCount"],
-    queryFn: async () => {
-      const { data: tenantId } = await supabase.rpc('get_my_tenant_id');
-      if (!tenantId) return 0;
-      const { count } = await supabase
-        .from("products")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", tenantId);
-      return count || 0;
-    },
-  });
-
-  const { data: categoryCount = 0 } = useQuery({
-    queryKey: ["categoryCount"],
-    queryFn: async () => {
-      const { data: tenantId } = await supabase.rpc('get_my_tenant_id');
-      if (!tenantId) return 0;
-      const { count } = await supabase
-        .from("categories")
-        .select("*", { count: "exact", head: true })
-        .eq("tenant_id", tenantId);
-      return count || 0;
-    },
-  });
+  const productCount = products.length;
+  const categoryCount = categories.length;
 
   const { data: addonCount = 0 } = useQuery({
-    queryKey: ["addonCount"],
+    queryKey: ["addonCount", tenantId],
+    enabled: !!tenantId,
     queryFn: async () => {
-      const { data: tenantId } = await supabase.rpc('get_my_tenant_id');
       if (!tenantId) return 0;
       const { count } = await supabase
         .from("product_addons")
@@ -237,9 +217,9 @@ export default function Products() {
   });
 
   const { data: groupCount = 0 } = useQuery({
-    queryKey: ["groupCount"],
+    queryKey: ["groupCount", tenantId],
+    enabled: !!tenantId,
     queryFn: async () => {
-      const { data: tenantId } = await supabase.rpc('get_my_tenant_id');
       if (!tenantId) return 0;
       const { count } = await supabase
         .from("modifier_groups")

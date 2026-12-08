@@ -140,7 +140,7 @@ Deno.serve(async (request) => {
     const event = body.event;
     const payment = body.payment;
     const paymentId = payment?.id;
-    const eventId = body.id || `${event}_${paymentId}_${Date.now()}`;
+    const eventId = body.id || `${event}_${paymentId}_${payloadHash.slice(0, 16)}`;
 
     if (!event || !paymentId) {
        return new Response("ok", { status: 200, headers: corsHeaders });
