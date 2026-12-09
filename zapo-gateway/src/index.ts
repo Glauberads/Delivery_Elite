@@ -259,7 +259,8 @@ async function resolveTenantFromAuthHeader(authHeader?: string): Promise<string>
   const { data: tenantUser } = await supabaseAdmin
     .from("tenant_users")
     .select("tenant_id")
-    .eq("user_id", userData.user.id)
+    .eq("id", userData.user.id)
+    .eq("active", true)
     .limit(1)
     .maybeSingle();
 
