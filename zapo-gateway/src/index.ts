@@ -28,7 +28,7 @@ type TenantSessionEntry = {
 };
 
 const activeClients = new Map<string, TenantSessionEntry>();
-const logger = await createPinoLogger({ level: process.env.LOG_LEVEL ?? "info" });
+const logger = await createPinoLogger({ level: (process.env.LOG_LEVEL ?? "info") as "info" });
 
 function normalizeDigits(phone: string): string {
   return phone.replace(/\D/g, "");
@@ -118,8 +118,8 @@ async function startTenantSession(tenantId: string): Promise<TenantSessionEntry>
       messages: "sqlite",
       threads: "sqlite",
       contacts: "sqlite",
-    },
-  });
+    } as const,
+  } as any);
 
   const client = new WaClient(
     {
@@ -197,12 +197,12 @@ async function startTenantSession(tenantId: string): Promise<TenantSessionEntry>
         wa_message_id: messageCtx?.key?.id ?? null,
       });
     } catch (err) {
-      logger.error({ err, tenantId }, "Failed to persist inbound message");
+      logger.error("Failed to persist inbound message", { err, tenantId });
     }
   });
 
   client.connect().catch(async (err) => {
-    logger.error({ err, tenantId }, "WaClient connect error");
+    logger.error("WaClient connect error", { err, tenantId });
     entry.status = "disconnected";
     await upsertSessionRow(tenantId, {
       status: "disconnected",
@@ -358,7 +358,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const jid = toBrazilJid(customerPhone);
-      const sent = await entry.client.message.send(jid, { text });
+      const sent = await entry.client.message.send(jid, { type: "text", text });
 
       const { data: saved } = await supabaseAdmin
         .from("order_chat_messages")
@@ -408,7 +408,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const jid = toBrazilJid(order.customer_phone);
-      const sent = await entry.client.message.send(jid, { text: msg });
+      const sent = await entry.client.message.send(jid, { type: "text", text: msg });
 
       await supabaseAdmin.from("order_chat_messages").insert({
         tenant_id: tenantId,
@@ -431,7 +431,7 @@ const server = http.createServer(async (req, res) => {
     if (err?.message === "FORBIDDEN") {
       return sendJson(res, 403, { error: "Tenant não encontrado para o usuário" });
     }
-    logger.error({ err }, "Request error");
+    logger.error("Request error", { err });
     return sendJson(res, 500, { error: err?.message ?? "Internal error" });
   }
 });
