@@ -24,6 +24,7 @@ import {
   MoveVertical,
   CheckCircle,
   XCircle,
+  MessageCircle,
 } from "lucide-react";
 import {
   DragDropContext,
@@ -37,6 +38,8 @@ import { PrintReceiptDialog } from "./PrintReceiptDialog";
 import { OrderDetailsDialog } from "./OrderDetailsDialog";
 import { OrderStatus } from "@/types";
 import { usePaymentMethods } from "@/hooks/useOrders";
+import { useWhatsAppSession } from "@/hooks/useWhatsAppSession";
+import { OrderChatDrawer, type OrderChatTarget } from "./OrderChatDrawer";
 
 type KanbanOrder = {
   id: string;
@@ -87,8 +90,10 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
   const queryClient = useQueryClient();
   const [printOrderId, setPrintOrderId] = React.useState<string | null>(null);
   const [viewOrderId, setViewOrderId] = React.useState<string | null>(null);
+  const [chatTarget, setChatTarget] = React.useState<OrderChatTarget | null>(null);
   const { data: paymentMethods = [] } = usePaymentMethods();
   const { user } = useAuth();
+  const { notifyOrderStatus } = useWhatsAppSession();
 
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["kanban-orders", user?.tenantId],
@@ -108,6 +113,69 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
     },
   });
 
+  const { data: unreadByOrder = {} } = useQuery<Record<string, number>>({
+    queryKey: ["kanban-unread-chat", user?.tenantId],
+    enabled: !!user?.tenantId,
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("order_chat_messages" as never) as unknown as {
+        select: (cols: string) => {
+          eq: (c1: string, v1: string) => {
+            eq: (c2: string, v2: string) => {
+              is: (c3: string, v3: null) => Promise<{ data: Array<{ order_id: string | null }> | null; error: unknown }>;
+            };
+          };
+        };
+      })
+        .select("order_id")
+        .eq("tenant_id", user!.tenantId!)
+        .eq("direction", "inbound")
+        .is("read_at", null);
+
+      if (error || !data) return {};
+      const counts: Record<string, number> = {};
+      for (const row of data) {
+        if (!row.order_id) continue;
+        counts[row.order_id] = (counts[row.order_id] || 0) + 1;
+      }
+      return counts;
+    },
+  });
+
+  React.useEffect(() => {
+    if (!user?.tenantId) return;
+    const channel = supabase
+      .channel(`kanban-live-${user.tenantId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "orders",
+          filter: `tenant_id=eq.${user.tenantId}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["kanban-orders", user.tenantId] });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "order_chat_messages",
+          filter: `tenant_id=eq.${user.tenantId}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["kanban-unread-chat", user.tenantId] });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.tenantId, queryClient]);
+
   const handlePrint = (orderId: string) => {
     setPrintOrderId(orderId);
   };
@@ -122,7 +190,7 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
       
       // Otimista: Modificar o cache antes da solicitação para atualização imediata na UI
       queryClient.setQueryData(
-        ["kanban-orders"],
+        ["kanban-orders", user?.tenantId],
         (oldData: KanbanOrder[] | undefined) => {
           if (!oldData) return [];
           return oldData.map((order: KanbanOrder) => {
@@ -137,6 +205,7 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
       // Usar a função fornecida via props se existir
       if (onUpdateOrderStatus) {
         await onUpdateOrderStatus(orderId, newStatus as OrderStatus);
+        await queryClient.invalidateQueries({ queryKey: ["kanban-orders", user?.tenantId] });
       } else {
         // Usar a implementação padrão como fallback
         const { error, data } = await supabase
@@ -149,8 +218,13 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
         
         console.log('Order updated successfully:', data);
         toast.success(`Pedido atualizado para ${newStatus}`);
-        await queryClient.invalidateQueries({ queryKey: ["kanban-orders"] });
+        await queryClient.invalidateQueries({ queryKey: ["kanban-orders", user?.tenantId] });
       }
+      void notifyOrderStatus(orderId, newStatus).then((res) => {
+        if (res?.sent) {
+          toast.success("Cliente notificado no WhatsApp!");
+        }
+      });
     } catch (error: unknown) {
       console.error("Error updating order status:", error);
       toast.error("Erro ao atualizar status do pedido");
@@ -290,7 +364,11 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                               ref={provided.innerRef}
                               {...provided.draggableProps}
                               {...provided.dragHandleProps}
-                              className="bg-card shadow-sm hover:shadow-md transition-shadow"
+                              className={cn(
+                                "bg-card shadow-sm hover:shadow-md transition-all",
+                                (order.status === "pending" || (unreadByOrder[order.id] ?? 0) > 0) &&
+                                  "animate-kanban-vibrate ring-2 ring-amber-500/70 shadow-amber-500/20"
+                              )}
                             >
                               <CardContent className="p-4">
                                 <div className="flex justify-between items-start mb-2">
@@ -299,6 +377,16 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                                     <span className="font-medium">
                                       #{order.number}
                                     </span>
+                                    {order.status === "pending" && (
+                                      <Badge className="bg-amber-500 text-white text-[10px] px-1.5 py-0">
+                                        Novo
+                                      </Badge>
+                                    )}
+                                    {(unreadByOrder[order.id] ?? 0) > 0 && (
+                                      <Badge className="bg-emerald-500 text-white text-[10px] px-1.5 py-0">
+                                        {unreadByOrder[order.id]} msg
+                                      </Badge>
+                                    )}
                                   </div>
                                   <div className="flex flex-col items-end">
                                     <span className="font-medium">
@@ -365,6 +453,27 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                                     >
                                       <Eye className="h-4 w-4" />
                                     </Button>
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      title="Conversar no WhatsApp"
+                                      className={cn(
+                                        "h-8 w-8 relative",
+                                        (unreadByOrder[order.id] ?? 0) > 0
+                                          ? "text-emerald-500 bg-emerald-500/10"
+                                          : "text-emerald-600 hover:text-emerald-500"
+                                      )}
+                                      onClick={() =>
+                                        setChatTarget({
+                                          orderId: order.id,
+                                          orderNumber: order.number,
+                                          customerName: order.customer_name,
+                                          customerPhone: order.customer_phone,
+                                        })
+                                      }
+                                    >
+                                      <MessageCircle className="h-4 w-4" />
+                                    </Button>
                                   </div>
                                   <div className="flex gap-1">
                                     <Button
@@ -417,6 +526,12 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
         orderId={viewOrderId}
         open={viewOrderId !== null}
         onClose={() => setViewOrderId(null)}
+      />
+
+      <OrderChatDrawer
+        target={chatTarget}
+        open={chatTarget !== null}
+        onClose={() => setChatTarget(null)}
       />
     </>
   );

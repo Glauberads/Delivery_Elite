@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { shouldBlockTenantAccess } from "@/lib/trial";
+import { WhatsAppConnectDialog } from "@/components/orders/WhatsAppConnectDialog";
 
 interface OrderUpdate {
   status?: OrderStatus;
@@ -550,6 +551,13 @@ export default function Orders() {
             icon={BadgeAlert}
             description="Pedidos cancelados"
           />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Gerencie pedidos em tempo real e atenda clientes pelo WhatsApp direto no Kanban.
+          </p>
+          <WhatsAppConnectDialog />
         </div>
 
         <Tabs

@@ -1,0 +1,22 @@
+{
+  "name": "zapo-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.4",
+    "@zapo-js/store-sqlite": "latest",
+    "better-sqlite3": "^11.8.1",
+    "pino": "^9.6.0",
+    "zapo-js": "latest"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.13.0",
+    "typescript": "^5.7.3"
+  }
+}

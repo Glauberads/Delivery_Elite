@@ -140,3 +140,25 @@
 
 
 
+
+@keyframes kanbanVibrate {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-2px) rotate(-0.35deg);
+  }
+  40% {
+    transform: translateX(2px) rotate(0.35deg);
+  }
+  60% {
+    transform: translateX(-1.5px) rotate(-0.2deg);
+  }
+  80% {
+    transform: translateX(1.5px) rotate(0.2deg);
+  }
+}
+
+.animate-kanban-vibrate {
+  animation: kanbanVibrate 1.8s ease-in-out infinite;
+}
