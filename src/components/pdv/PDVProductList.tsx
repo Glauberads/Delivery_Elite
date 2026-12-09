@@ -25,7 +25,7 @@ export const PDVProductList = React.memo(function PDVProductList({ onAddToCart }
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const { data: products = [], isLoading } = useQuery({
+  const { data: products = [], isLoading, error, refetch } = useQuery({
     queryKey: ['products-full'],
     staleTime: 1000 * 60 * 5, // 5 minutos de cache em memória
     refetchOnWindowFocus: false,
@@ -84,8 +84,8 @@ groups: parseJsonArray(product.groups),
 
       if (!query) return true;
       return (
-        product.name.toLowerCase().includes(query) ||
-        product.description?.toLowerCase().includes(query)
+        (product.name ?? '').toLowerCase().includes(query) ||
+        (product.description ?? '').toLowerCase().includes(query)
       );
     });
   }, [products, searchQuery, selectedCategory]);
@@ -126,6 +126,23 @@ groups: parseJsonArray(product.groups),
             <Skeleton key={index} className="h-32" />
           ))}
         </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center">
+        <p className="text-sm font-medium text-destructive">
+          Erro ao carregar produtos do PDV: {error instanceof Error ? error.message : 'Erro desconhecido'}
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="mt-3 rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+        >
+          Tentar novamente
+        </button>
       </div>
     );
   }

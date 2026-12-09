@@ -96,11 +96,11 @@ export default function PDV() {
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 flex-col gap-4 overflow-hidden p-4 lg:grid lg:grid-cols-[3fr_2fr]">
-          <div className="overflow-auto">
+        <div className="grid flex-1 grid-cols-1 gap-4 p-4 lg:min-h-0 lg:grid-cols-[3fr_2fr] lg:overflow-hidden">
+          <div className="min-w-0 lg:min-h-0 lg:overflow-auto">
             <PDVProductList onAddToCart={handleAddToCart} />
           </div>
-          <div className="overflow-auto lg:min-w-0">
+          <div className="min-w-0 lg:min-h-0 lg:overflow-auto">
             <PDVCart
               items={cartItems}
               onUpdateQuantity={handleUpdateQuantity}
