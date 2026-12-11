@@ -93,10 +93,11 @@ export function useWhatsAppSession() {
     };
   }, [tenantId, queryClient]);
 
-  const connect = async () => {
+  const connect = async (force = false) => {
     if (!session?.access_token) throw new Error("Sessão inválida");
     const res = await callGateway("/sessions/connect", session.access_token, {
       method: "POST",
+      body: JSON.stringify({ force }),
     });
     await queryClient.invalidateQueries({ queryKey: ["whatsapp-session", tenantId] });
     return res;

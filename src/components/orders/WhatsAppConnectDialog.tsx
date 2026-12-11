@@ -25,12 +25,12 @@ export function WhatsAppConnectDialog() {
     }
   }, [open, isConnected]);
 
-  const handleOpenAndConnect = async () => {
+  const handleOpenAndConnect = async (force = false) => {
     setOpen(true);
     if (isConnected) return;
     try {
       setBusy(true);
-      await connect();
+      await connect(force);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao iniciar conexão WhatsApp");
     } finally {
@@ -56,7 +56,7 @@ export function WhatsAppConnectDialog() {
     <>
       <Button
         variant={isConnected ? "outline" : "secondary"}
-        onClick={handleOpenAndConnect}
+        onClick={() => void handleOpenAndConnect(false)}
         className={
           isConnected
             ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20"
@@ -121,7 +121,7 @@ export function WhatsAppConnectDialog() {
                 {sessionState?.last_error && (
                   <p className="text-xs text-destructive">{sessionState.last_error}</p>
                 )}
-                <Button variant="outline" size="sm" onClick={handleOpenAndConnect} disabled={busy}>
+                <Button variant="outline" size="sm" onClick={() => void handleOpenAndConnect(true)} disabled={busy}>
                   Gerar novo QR Code
                 </Button>
               </div>

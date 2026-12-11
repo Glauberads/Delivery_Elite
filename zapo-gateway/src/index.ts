@@ -25,6 +25,7 @@ type TenantSessionEntry = {
   status: "connecting" | "qr_ready" | "connected" | "disconnected";
   qrCode: string | null;
   phoneNumber: string | null;
+  updatedAt: number;
 };
 
 const activeClients = new Map<string, TenantSessionEntry>();
@@ -95,10 +96,22 @@ async function findLatestOrderForPhone(tenantId: string, phoneDigits: string): P
   return data?.id ?? null;
 }
 
-async function startTenantSession(tenantId: string): Promise<TenantSessionEntry> {
+async function startTenantSession(tenantId: string, force = false): Promise<TenantSessionEntry> {
   const existing = activeClients.get(tenantId);
-  if (existing && (existing.status === "connected" || existing.status === "qr_ready" || existing.status === "connecting")) {
-    return existing;
+  if (existing) {
+    if (existing.status === "connected") {
+      return existing;
+    }
+    const ageMs = Date.now() - existing.updatedAt;
+    if (!force && (existing.status === "qr_ready" || existing.status === "connecting") && ageMs < 45_000) {
+      return existing;
+    }
+    try {
+      await (existing.client as any).disconnect?.();
+    } catch {
+      // ignore stale client cleanup error
+    }
+    activeClients.delete(tenantId);
   }
 
   const dbPath = path.join(DATA_DIR, `wa-${tenantId}.sqlite`);
@@ -136,6 +149,7 @@ async function startTenantSession(tenantId: string): Promise<TenantSessionEntry>
     status: "connecting",
     qrCode: null,
     phoneNumber: null,
+    updatedAt: Date.now(),
   };
   activeClients.set(tenantId, entry);
 
@@ -148,6 +162,7 @@ async function startTenantSession(tenantId: string): Promise<TenantSessionEntry>
   client.on("auth_qr", async ({ qr }) => {
     entry.status = "qr_ready";
     entry.qrCode = qr;
+    entry.updatedAt = Date.now();
     await upsertSessionRow(tenantId, {
       status: "qr_ready",
       qr_code: qr,
@@ -160,6 +175,7 @@ async function startTenantSession(tenantId: string): Promise<TenantSessionEntry>
     entry.status = "connected";
     entry.qrCode = null;
     entry.phoneNumber = phone || null;
+    entry.updatedAt = Date.now();
     await upsertSessionRow(tenantId, {
       status: "connected",
       qr_code: null,
@@ -169,10 +185,15 @@ async function startTenantSession(tenantId: string): Promise<TenantSessionEntry>
     });
   });
 
-  client.on("close" as any, async () => {
+  const handleClose = async () => {
     entry.status = "disconnected";
+    entry.qrCode = null;
+    entry.updatedAt = Date.now();
+    activeClients.delete(tenantId);
     await upsertSessionRow(tenantId, { status: "disconnected", qr_code: null });
-  });
+  };
+  client.on("close" as any, handleClose);
+  client.on("disconnected" as any, handleClose);
 
   client.on("message", async (messageCtx: any) => {
     try {
@@ -330,7 +351,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && urlPath === "/sessions/connect") {
-      const entry = await startTenantSession(tenantId);
+      const body = await readJsonBody(req).catch(() => ({}));
+      const force = Boolean(body?.force);
+      const entry = await startTenantSession(tenantId, force);
       return sendJson(res, 200, {
         status: entry.status,
         qr_code: entry.qrCode,
