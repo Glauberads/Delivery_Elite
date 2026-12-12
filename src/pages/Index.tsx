@@ -31,6 +31,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { cn } from "@/lib/utils";
 import heroImage from "@/assets/hero-1.webp";
+import { VslSmartPlayer } from "@/components/landing/VslSmartPlayer";
 
 const featureCards = [
   {
@@ -362,6 +363,8 @@ export default function Index() {
             </div>
           </div>
         </section>
+
+        <VslSmartPlayer signupLink={signupLink} />
 
         <section className="border-y border-border/60 bg-card/40 py-6 md:py-14">
           <div className={cn(landingContainerClass, "grid grid-cols-2 gap-8 sm:grid-cols-2 xl:grid-cols-4")}>
