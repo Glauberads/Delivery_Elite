@@ -96,10 +96,15 @@ async function findLatestOrderForPhone(tenantId: string, phoneDigits: string): P
   return data?.id ?? null;
 }
 
+function removeSessionSqlite(tenantId: string) {
+  removeSessionSqlite(tenantId);
+  return dbPath;
+}
+
 async function startTenantSession(tenantId: string, force = false): Promise<TenantSessionEntry> {
   const existing = activeClients.get(tenantId);
   if (existing) {
-    if (existing.status === "connected") {
+    if (existing.status === "connected" && !force) {
       return existing;
     }
     const ageMs = Date.now() - existing.updatedAt;
@@ -112,6 +117,19 @@ async function startTenantSession(tenantId: string, force = false): Promise<Tena
       // ignore stale client cleanup error
     }
     activeClients.delete(tenantId);
+  }
+
+  if (force) {
+    removeSessionSqlite(tenantId);
+  } else {
+    const { data: dbRow } = await supabaseAdmin
+      .from("tenant_whatsapp_sessions")
+      .select("status")
+      .eq("tenant_id", tenantId)
+      .maybeSingle();
+    if (dbRow?.status !== "connected") {
+      removeSessionSqlite(tenantId);
+    }
   }
 
   const dbPath = path.join(DATA_DIR, `wa-${tenantId}.sqlite`);
@@ -185,6 +203,25 @@ async function startTenantSession(tenantId: string, force = false): Promise<Tena
     });
   });
 
+  client.on("connected" as any, async () => {
+    // Only promote to connected if credentials are already registered on disk
+    const creds = (client as any)?.auth?.credentials;
+    if (creds?.registered || creds?.meJid) {
+      const phone = extractPhoneFromJid(creds?.meJid);
+      entry.status = "connected";
+      entry.qrCode = null;
+      entry.phoneNumber = phone || entry.phoneNumber;
+      entry.updatedAt = Date.now();
+      await upsertSessionRow(tenantId, {
+        status: "connected",
+        qr_code: null,
+        phone_number: entry.phoneNumber,
+        last_error: null,
+        connected_at: new Date().toISOString(),
+      });
+    }
+  });
+
   const handleClose = async () => {
     entry.status = "disconnected";
     entry.qrCode = null;
@@ -250,13 +287,7 @@ async function disconnectTenantSession(tenantId: string) {
     activeClients.delete(tenantId);
   }
 
-  const dbPath = path.join(DATA_DIR, `wa-${tenantId}.sqlite`);
-  for (const suffix of ["", "-wal", "-shm"]) {
-    const file = `${dbPath}${suffix}`;
-    if (fs.existsSync(file)) {
-      fs.rmSync(file, { force: true });
-    }
-  }
+  removeSessionSqlite(tenantId);
 
   await upsertSessionRow(tenantId, {
     status: "disconnected",
