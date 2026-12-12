@@ -54,6 +54,7 @@ type KanbanOrder = {
   table_number?: string;
   order_type?: string;
   notes?: string;
+  created_at?: string;
 };
 
 type KanbanColumn = {
@@ -94,6 +95,8 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
   const { data: paymentMethods = [] } = usePaymentMethods();
   const { user } = useAuth();
   const { notifyOrderStatus } = useWhatsAppSession();
+  const [nowMs, setNowMs] = React.useState(() => Date.now());
+  React.useEffect(() => { const id = window.setInterval(() => setNowMs(Date.now()), 30000); return () => window.clearInterval(id); }, []);
 
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["kanban-orders", user?.tenantId],
@@ -103,13 +106,35 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
         .from("orders")
         .select("*")
         .eq("tenant_id", user?.tenantId)
-        .in("status", ["pending", "preparing", "ready"])
+        .in("status", ["pending", "preparing", "ready", "out_for_delivery"])
         .not("number", "like", "DELETED_%")
         .order("created_at", { ascending: true });
 
       if (error) throw error;
 
       return data;
+    },
+  });
+
+  const { data: orderCountByPhone = {} } = useQuery<Record<string, number>>({
+    queryKey: ["kanban-repeat-phones", user?.tenantId],
+    enabled: !!user?.tenantId,
+    staleTime: 1000 * 60 * 2,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("customer_phone")
+        .eq("tenant_id", user!.tenantId!)
+        .not("number", "like", "DELETED_%")
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (error || !data) return {};
+      const map: Record<string, number> = {};
+      for (const row of data) {
+        const tail = String(row.customer_phone || "").replace(/\D/g, "").slice(-8);
+        if (tail) map[tail] = (map[tail] || 0) + 1;
+      }
+      return map;
     },
   });
 
@@ -251,6 +276,8 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
         return "ready";
       case "ready":
         return "out_for_delivery";
+      case "out_for_delivery":
+        return "delivered";
       default:
         return currentStatus;
     }
@@ -329,7 +356,7 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
   return (
     <>
       <DragDropContext onDragEnd={handleDragEnd}>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {columns.map((column) => (
             <Card key={column.status} className="bg-muted/50">
               <CardHeader className="pb-3">
