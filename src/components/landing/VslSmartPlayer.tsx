@@ -8,25 +8,12 @@ interface VslSmartPlayerProps {
 }
 
 /**
- * Player estilo VSL com barra de progresso não-linear (avança rápido no início
- * e desacelera perto do fim para aumentar a retenção até a oferta).
+ * Player estilo VSL com overlay inicial para ativar o som e barra de tempo padrão.
  */
 export function VslSmartPlayer({ signupLink }: VslSmartPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [hasActivatedSound, setHasActivatedSound] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [visualProgress, setVisualProgress] = useState(0);
-
-  const handleTimeUpdate = () => {
-    const video = videoRef.current;
-    if (!video || !video.duration || Number.isNaN(video.duration)) return;
-
-    const linearRatio = Math.min(1, Math.max(0, video.currentTime / video.duration));
-    // Curva côncava: nos primeiros 25% do vídeo a barra já passa de 60%,
-    // passando a impressão de que o vídeo está quase acabando.
-    const eased = Math.pow(linearRatio, 0.35) * 100;
-    setVisualProgress(Math.min(100, eased));
-  };
 
   const handleActivateWithSound = () => {
     const video = videoRef.current;
@@ -78,10 +65,12 @@ export function VslSmartPlayer({ signupLink }: VslSmartPlayerProps) {
             src="/videos/vipdelivery-vsl.mp4"
             autoPlay
             muted
+            controls={hasActivatedSound}
             loop={!hasActivatedSound}
             playsInline
             preload="metadata"
-            onTimeUpdate={handleTimeUpdate}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
             onEnded={() => setIsPlaying(false)}
             className="h-full w-full object-cover"
           />
@@ -104,7 +93,7 @@ export function VslSmartPlayer({ signupLink }: VslSmartPlayerProps) {
 
           {/* Indicador discreto de Pause quando usuário pausa manualmente */}
           {hasActivatedSound && !isPlaying && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-white shadow-xl">
                 <Play className="ml-1 h-8 w-8 fill-current" />
               </div>
@@ -117,16 +106,6 @@ export function VslSmartPlayer({ signupLink }: VslSmartPlayerProps) {
               Clique para pausar
             </div>
           )}
-        </div>
-
-        {/* Barrinha de tempo inteligente (efeito quase acabando) */}
-        <div className="w-full bg-zinc-900">
-          <div className="h-2.5 w-full overflow-hidden bg-zinc-800">
-            <div
-              className="h-full bg-gradient-to-r from-[#ea1d2c] via-orange-500 to-amber-400 transition-all duration-300 ease-out"
-              style={{ width: `${visualProgress.toFixed(2)}%` }}
-            />
-          </div>
         </div>
       </div>
 
