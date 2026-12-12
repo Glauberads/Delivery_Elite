@@ -4,6 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OrderKanban } from "@/components/orders/OrderKanban";
 import { OrderTable } from "@/components/orders/OrderTable";
+import { TableTabsView } from "@/components/orders/TableTabsView";
 import { OrderSearch } from "@/components/orders/OrderSearch";
 import {
   Dialog,
@@ -77,7 +78,7 @@ export default function Orders() {
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [activeTab, setActiveTab] = useState<"kanban" | "table">("kanban");
+  const [activeTab, setActiveTab] = useState<"kanban" | "tables" | "table">("kanban");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -562,16 +563,21 @@ export default function Orders() {
 
         <Tabs
           value={activeTab}
-          onValueChange={(value) => setActiveTab(value as "kanban" | "table")}
+          onValueChange={(value) => setActiveTab(value as "kanban" | "tables" | "table")}
           className="w-full"
         >
-          <TabsList className="w-full grid grid-cols-2">
+          <TabsList className="w-full grid grid-cols-3">
             <TabsTrigger value="kanban">Kanban</TabsTrigger>
+            <TabsTrigger value="tables">Mesas</TabsTrigger>
             <TabsTrigger value="table">Lista</TabsTrigger>
           </TabsList>
 
           <TabsContent value="kanban" className="mt-6">
             <OrderKanban onUpdateOrderStatus={updateOrderStatus} />
+          </TabsContent>
+
+          <TabsContent value="tables" className="mt-6">
+            <TableTabsView />
           </TabsContent>
 
           <TabsContent value="table" className="mt-6 space-y-4">
