@@ -97,7 +97,13 @@ async function findLatestOrderForPhone(tenantId: string, phoneDigits: string): P
 }
 
 function removeSessionSqlite(tenantId: string) {
-  removeSessionSqlite(tenantId);
+  const dbPath = path.join(DATA_DIR, `wa-${tenantId}.sqlite`);
+  for (const suffix of ["", "-wal", "-shm"]) {
+    const file = `${dbPath}${suffix}`;
+    if (fs.existsSync(file)) {
+      fs.rmSync(file, { force: true });
+    }
+  }
   return dbPath;
 }
 
