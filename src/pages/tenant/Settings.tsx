@@ -1,5 +1,5 @@
 import React from "react";
-import { Clock3, CreditCard, Palette, Store, Globe } from "lucide-react";
+import { Clock3, CreditCard, Palette, Store, Globe, QrCode } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { PaymentMethodsManager } from "@/components/settings/PaymentMethodsManag
 import { VisualIdentityForm } from "@/components/customization/VisualIdentityForm";
 import { ImagesManager } from "@/components/customization/ImagesManager";
 import { CustomDomainManager } from "@/components/settings/CustomDomainManager";
+import { TableQrGenerator } from "@/components/settings/TableQrGenerator";
 import { useAuth } from "@/contexts/AuthContext";
 
 export default function TenantSettings() {
@@ -53,6 +54,10 @@ export default function TenantSettings() {
               <Globe className="h-4 w-4" />
               Domínio
             </TabsTrigger>
+            <TabsTrigger value="tables" className="flex-1 gap-2">
+              <QrCode className="h-4 w-4" />
+              QR Mesas
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="general" className="mt-3 space-y-4 md:mt-0">
@@ -69,6 +74,10 @@ export default function TenantSettings() {
           
           <TabsContent value="domain" className="mt-3 space-y-4 md:mt-0">
             {user?.tenantId && <CustomDomainManager tenantId={user.tenantId} />}
+          </TabsContent>
+
+          <TabsContent value="tables" className="mt-3 space-y-4 md:mt-0">
+            <TableQrGenerator />
           </TabsContent>
 
           <TabsContent value="customization" className="mt-3 space-y-4 md:mt-0">

@@ -334,11 +334,20 @@ export function FloatingCart({
     }
   }, [onOpenChange, orderingBlocked]);
 
+  const qrTableNumber = React.useMemo(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return (params.get("mesa") || params.get("table") || "").trim();
+    } catch {
+      return "";
+    }
+  }, []);
+
   // Inicializar o formulário
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      orderType: "delivery",
+      orderType: qrTableNumber ? "instore" : "delivery",
       name: "",
       phone: "",
       zipCode: "",
@@ -348,7 +357,7 @@ export function FloatingCart({
       neighborhood: "",
       city: "",
       state: "",
-      tableNumber: "",
+      tableNumber: qrTableNumber,
       paymentMethodId: "",
       notes: "",
     },
