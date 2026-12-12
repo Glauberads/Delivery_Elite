@@ -75,7 +75,7 @@ export function VslSmartPlayer({ signupLink }: VslSmartPlayerProps) {
         >
           <video
             ref={videoRef}
-            src="/videos/vipdelivery-vsl.mp4"
+            src="https://supabase.vipdelivery.com.br/storage/v1/object/public/public-assets/vipdelivery-vsl.mp4"
             autoPlay
             muted
             loop={!hasActivatedSound}
