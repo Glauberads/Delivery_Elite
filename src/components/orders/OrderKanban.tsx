@@ -316,7 +316,31 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
           order.status === "ready" && !order.number.startsWith("DELETED_")
       ),
     },
+    {
+      title: "Em Entrega",
+      status: "out_for_delivery",
+      icon: <Truck className="h-5 w-5 text-indigo-500" />,
+      orders: orders.filter(
+        (order) =>
+          order.status === "out_for_delivery" && !order.number.startsWith("DELETED_")
+      ),
+    },
   ];
+
+  const getNextActionLabel = (status: string) => {
+    switch (status) {
+      case "pending":
+        return "Aceitar";
+      case "preparing":
+        return "Pronto";
+      case "ready":
+        return "Despachar";
+      case "out_for_delivery":
+        return "Finalizar";
+      default:
+        return "Avançar";
+    }
+  };
 
   const handleDragEnd = async (result: DropResult) => {
     if (!result.destination) return;
@@ -502,11 +526,11 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                                       <MessageCircle className="h-4 w-4" />
                                     </Button>
                                   </div>
-                                  <div className="flex gap-1">
+                                  <div className="flex items-center gap-1">
                                     <Button
-                                      size="icon"
+                                      size="sm"
                                       variant="ghost"
-                                      className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                      className="h-7 px-2 text-xs font-semibold text-green-600 hover:text-green-700 hover:bg-green-50"
                                       onClick={() =>
                                         handleConfirmOrder(
                                           order.id,
@@ -514,17 +538,19 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                                         )
                                       }
                                     >
-                                      <CheckCircle className="h-4 w-4" />
+                                      <CheckCircle className="h-3.5 w-3.5 mr-1" />
+                                      {getNextActionLabel(order.status)}
                                     </Button>
                                     <Button
                                       size="icon"
                                       variant="ghost"
-                                      className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                      title="Cancelar pedido"
+                                      className="h-7 w-7 text-red-600 hover:text-red-700 hover:bg-red-50"
                                       onClick={() =>
                                         handleCancelOrder(order.id)
                                       }
                                     >
-                                      <XCircle className="h-4 w-4" />
+                                      <XCircle className="h-3.5 w-3.5" />
                                     </Button>
                                   </div>
                                 </div>
