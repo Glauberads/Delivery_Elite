@@ -47,6 +47,7 @@ type KanbanOrder = {
   customer_name: string;
   customer_phone: string;
   total: number;
+  discount?: number;
   status: string;
   payment_status: string;
   payment_method: string;
@@ -55,6 +56,41 @@ type KanbanOrder = {
   order_type?: string;
   notes?: string;
   created_at?: string;
+};
+
+const formatCurrencyBRL = (value: number) =>
+  new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(value || 0);
+
+const formatElapsedTime = (createdAt: string | undefined, nowMs: number) => {
+  if (!createdAt) return null;
+  const mins = Math.max(0, Math.floor((nowMs - new Date(createdAt).getTime()) / 60000));
+  if (mins < 60) return `${mins}m`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m > 0 ? `${h}h${m}m` : `${h}h`;
+};
+
+const extractTrocoLabel = (notes?: string): string | null => {
+  if (!notes) return null;
+  const m = notes.match(/troco\s*(?:para|p\/?|:)?\s*(r\$\s*[\d.,]+|[\d.,]+)/i);
+  if (!m) return null;
+  const rawVal = m[1].trim();
+  return rawVal.toLowerCase().startsWith("r$") ? `Troco p/ ${rawVal}` : `Troco p/ R$ ${rawVal}`;
+};
+
+const extractCouponLabel = (order: KanbanOrder): string | null => {
+  const codeMatch = order.notes?.match(/cupom\s*[:\-]?\s*([a-zA-Z0-9_-]+)/i);
+  if (codeMatch && codeMatch[1]) {
+    const disc = Number(order.discount) > 0 ? ` (-${formatCurrencyBRL(Number(order.discount))})` : "";
+    return `${codeMatch[1].toUpperCase()}${disc}`;
+  }
+  if (Number(order.discount) > 0) {
+    return `Desconto -${formatCurrencyBRL(Number(order.discount))}`;
+  }
+  return null;
 };
 
 type KanbanColumn = {
@@ -102,11 +138,15 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
     queryKey: ["kanban-orders", user?.tenantId],
     enabled: !!user?.tenantId,
     queryFn: async () => {
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      const todayIso = startOfToday.toISOString();
+
       const { data, error } = await supabase
         .from("orders")
         .select("*")
         .eq("tenant_id", user?.tenantId)
-        .in("status", ["pending", "preparing", "ready", "out_for_delivery"])
+        .or(`status.in.(pending,preparing,ready,out_for_delivery),and(status.eq.delivered,created_at.gte.${todayIso})`)
         .not("number", "like", "DELETED_%")
         .order("created_at", { ascending: true });
 
@@ -325,6 +365,18 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
           order.status === "out_for_delivery" && !order.number.startsWith("DELETED_")
       ),
     },
+    {
+      title: "Finalizados (Hoje)",
+      status: "delivered",
+      icon: <CheckCircle className="h-5 w-5 text-emerald-500" />,
+      orders: orders
+        .filter(
+          (order) =>
+            order.status === "delivered" && !order.number.startsWith("DELETED_")
+        )
+        .slice()
+        .reverse(),
+    },
   ];
 
   const getNextActionLabel = (status: string) => {
@@ -380,17 +432,25 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
   return (
     <>
       <DragDropContext onDragEnd={handleDragEnd}>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-          {columns.map((column) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+          {columns.map((column) => {
+            const columnTotal = column.orders.reduce(
+              (acc, o) => acc + (Number(o.total) || 0),
+              0
+            );
+            return (
             <Card key={column.status} className="bg-muted/50">
               <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-lg">
+                <CardTitle className="flex items-center gap-2 text-base">
                   {column.icon}
-                  {column.title}
-                  <Badge variant="secondary" className="ml-auto">
+                  <span className="truncate">{column.title}</span>
+                  <Badge variant="secondary" className="ml-auto shrink-0">
                     {column.orders.length}
                   </Badge>
                 </CardTitle>
+                <div className="text-xs font-semibold text-emerald-600">
+                  {formatCurrencyBRL(columnTotal)}
+                </div>
               </CardHeader>
               <Droppable droppableId={column.status}>
                 {(provided) => (
@@ -454,7 +514,7 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                                   </div>
                                 </div>
 
-                                <div className="mb-2">
+                                <div className="mb-2 flex flex-wrap items-center gap-1.5">
                                   <Badge
                                     variant="outline"
                                     className={cn(
@@ -464,6 +524,47 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                                   >
                                     {getOrderTypeInfo(order).label}
                                   </Badge>
+                                  {order.payment_status === "paid" ? (
+                                    <Badge variant="outline" className="px-1.5 py-0.5 text-[10px] bg-emerald-100 text-emerald-800 border-emerald-200">
+                                      Pago
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="outline" className="px-1.5 py-0.5 text-[10px] bg-orange-100 text-orange-800 border-orange-200">
+                                      A Cobrar
+                                    </Badge>
+                                  )}
+                                  {(() => {
+                                    const troco = extractTrocoLabel(order.notes);
+                                    return troco ? (
+                                      <Badge variant="outline" className="px-1.5 py-0.5 text-[10px] bg-amber-100 text-amber-900 border-amber-300 font-semibold">
+                                        {troco}
+                                      </Badge>
+                                    ) : null;
+                                  })()}
+                                  {(() => {
+                                    const cupom = extractCouponLabel(order);
+                                    return cupom ? (
+                                      <Badge variant="outline" className="px-1.5 py-0.5 text-[10px] bg-emerald-500/15 text-emerald-600 border-emerald-500/30 font-semibold">
+                                        🎟️ {cupom}
+                                      </Badge>
+                                    ) : null;
+                                  })()}
+                                  {(() => {
+                                    const tail = String(order.customer_phone || "").replace(/\D/g, "").slice(-8);
+                                    return tail && (orderCountByPhone[tail] || 0) >= 2 ? (
+                                      <Badge variant="outline" className="px-1.5 py-0.5 text-[10px] bg-blue-100 text-blue-800 border-blue-200">
+                                        Cliente fiel
+                                      </Badge>
+                                    ) : null;
+                                  })()}
+                                  {order.status !== "delivered" && (() => {
+                                    const elapsed = formatElapsedTime(order.created_at, nowMs);
+                                    return elapsed ? (
+                                      <span className="text-[10px] text-muted-foreground ml-auto">
+                                        ⏱ {elapsed}
+                                      </span>
+                                    ) : null;
+                                  })()}
                                 </div>
 
                                 <div>
@@ -526,33 +627,35 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                                       <MessageCircle className="h-4 w-4" />
                                     </Button>
                                   </div>
-                                  <div className="flex items-center gap-1">
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-7 px-2 text-xs font-semibold text-green-600 hover:text-green-700 hover:bg-green-50"
-                                      onClick={() =>
-                                        handleConfirmOrder(
-                                          order.id,
-                                          order.status
-                                        )
-                                      }
-                                    >
-                                      <CheckCircle className="h-3.5 w-3.5 mr-1" />
-                                      {getNextActionLabel(order.status)}
-                                    </Button>
-                                    <Button
-                                      size="icon"
-                                      variant="ghost"
-                                      title="Cancelar pedido"
-                                      className="h-7 w-7 text-red-600 hover:text-red-700 hover:bg-red-50"
-                                      onClick={() =>
-                                        handleCancelOrder(order.id)
-                                      }
-                                    >
-                                      <XCircle className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </div>
+                                  {order.status !== "delivered" && (
+                                    <div className="flex items-center gap-1">
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-7 px-2 text-xs font-semibold text-green-600 hover:text-green-700 hover:bg-green-50"
+                                        onClick={() =>
+                                          handleConfirmOrder(
+                                            order.id,
+                                            order.status
+                                          )
+                                        }
+                                      >
+                                        <CheckCircle className="h-3.5 w-3.5 mr-1" />
+                                        {getNextActionLabel(order.status)}
+                                      </Button>
+                                      <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        title="Cancelar pedido"
+                                        className="h-7 w-7 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                        onClick={() =>
+                                          handleCancelOrder(order.id)
+                                        }
+                                      >
+                                        <XCircle className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </div>
+                                  )}
                                 </div>
                               </CardContent>
                             </Card>
@@ -565,7 +668,8 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                 )}
               </Droppable>
             </Card>
-          ))}
+            );
+          })}
         </div>
       </DragDropContext>
 
