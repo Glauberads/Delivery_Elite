@@ -330,7 +330,7 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
 
   const columns: KanbanColumn[] = [
     {
-      title: "Pedidos Pendentes",
+      title: "Pendentes",
       status: "pending",
       icon: <Clock className="h-5 w-5 text-yellow-500" />,
       orders: orders.filter(
@@ -348,7 +348,7 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
       ),
     },
     {
-      title: "Prontos para Entrega",
+      title: "Prontos",
       status: "ready",
       icon: <Check className="h-5 w-5 text-green-500" />,
       orders: orders.filter(
@@ -366,7 +366,7 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
       ),
     },
     {
-      title: "Finalizados (Hoje)",
+      title: "Finalizados",
       status: "delivered",
       icon: <CheckCircle className="h-5 w-5 text-emerald-500" />,
       orders: orders
@@ -455,7 +455,7 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
               <Droppable droppableId={column.status}>
                 {(provided) => (
                   <CardContent
-                    className="space-y-3 max-h-[calc(100vh-300px)] overflow-y-auto p-3"
+                    className="space-y-3 max-h-[calc(100vh-300px)] overflow-y-auto overflow-x-hidden p-2.5"
                     ref={provided.innerRef}
                     {...provided.droppableProps}
                   >
@@ -481,7 +481,7 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                                   "animate-kanban-vibrate ring-2 ring-amber-500/70 shadow-amber-500/20"
                               )}
                             >
-                              <CardContent className="p-4">
+                              <CardContent className="p-3">
                                 <div className="flex justify-between items-start mb-2">
                                   <div className="flex items-center gap-2">
                                     <MoveVertical className="h-4 w-4 text-muted-foreground cursor-grab" />
@@ -585,76 +585,80 @@ export function OrderKanban({ onUpdateOrderStatus }: OrderKanbanProps) {
                                   </div>
                                 )}
 
-                                <div className="flex justify-between mt-3">
-                                  <div className="flex gap-1">
-                                    <Button
-                                      size="icon"
-                                      variant="ghost"
-                                      className="h-8 w-8"
-                                      onClick={() => handlePrint(order.id)}
-                                    >
-                                      <Printer className="h-4 w-4" />
-                                    </Button>
-                                    <Button
-                                      size="icon"
-                                      variant="ghost"
-                                      className="h-8 w-8"
-                                      onClick={() =>
-                                        handleViewDetails(order.id)
-                                      }
-                                    >
-                                      <Eye className="h-4 w-4" />
-                                    </Button>
-                                    <Button
-                                      size="icon"
-                                      variant="ghost"
-                                      title="Conversar no WhatsApp"
-                                      className={cn(
-                                        "h-8 w-8 relative",
-                                        (unreadByOrder[order.id] ?? 0) > 0
-                                          ? "text-emerald-500 bg-emerald-500/10"
-                                          : "text-emerald-600 hover:text-emerald-500"
-                                      )}
-                                      onClick={() =>
-                                        setChatTarget({
-                                          orderId: order.id,
-                                          orderNumber: order.number,
-                                          customerName: order.customer_name,
-                                          customerPhone: order.customer_phone,
-                                        })
-                                      }
-                                    >
-                                      <MessageCircle className="h-4 w-4" />
-                                    </Button>
-                                  </div>
-                                  {order.status !== "delivered" && (
+                                <div className="mt-3 pt-2 border-t border-border/50 space-y-2">
+                                  <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-1">
                                       <Button
-                                        size="sm"
+                                        size="icon"
                                         variant="ghost"
-                                        className="h-7 px-2 text-xs font-semibold text-green-600 hover:text-green-700 hover:bg-green-50"
-                                        onClick={() =>
-                                          handleConfirmOrder(
-                                            order.id,
-                                            order.status
-                                          )
-                                        }
+                                        title="Imprimir"
+                                        className="h-7 w-7"
+                                        onClick={() => handlePrint(order.id)}
                                       >
-                                        <CheckCircle className="h-3.5 w-3.5 mr-1" />
-                                        {getNextActionLabel(order.status)}
+                                        <Printer className="h-4 w-4" />
                                       </Button>
                                       <Button
                                         size="icon"
                                         variant="ghost"
+                                        title="Ver detalhes"
+                                        className="h-7 w-7"
+                                        onClick={() =>
+                                          handleViewDetails(order.id)
+                                        }
+                                      >
+                                        <Eye className="h-4 w-4" />
+                                      </Button>
+                                      <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        title="Conversar no WhatsApp"
+                                        className={cn(
+                                          "h-7 w-7 relative",
+                                          (unreadByOrder[order.id] ?? 0) > 0
+                                            ? "text-emerald-500 bg-emerald-500/10"
+                                            : "text-emerald-600 hover:text-emerald-500"
+                                        )}
+                                        onClick={() =>
+                                          setChatTarget({
+                                            orderId: order.id,
+                                            orderNumber: order.number,
+                                            customerName: order.customer_name,
+                                            customerPhone: order.customer_phone,
+                                          })
+                                        }
+                                      >
+                                        <MessageCircle className="h-4 w-4" />
+                                      </Button>
+                                    </div>
+                                    {order.status !== "delivered" && (
+                                      <Button
+                                        size="icon"
+                                        variant="ghost"
                                         title="Cancelar pedido"
-                                        className="h-7 w-7 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                        className="h-7 w-7 text-red-500 hover:text-red-400 hover:bg-red-500/10"
                                         onClick={() =>
                                           handleCancelOrder(order.id)
                                         }
                                       >
-                                        <XCircle className="h-3.5 w-3.5" />
+                                        <XCircle className="h-4 w-4" />
                                       </Button>
-                                    </div>
+                                    )}
+                                  </div>
+                                  {order.status !== "delivered" && (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="w-full h-8 text-xs font-semibold text-emerald-500 border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 hover:text-emerald-400"
+                                      onClick={() =>
+                                        handleConfirmOrder(
+                                          order.id,
+                                          order.status
+                                        )
+                                      }
+                                    >
+                                      <CheckCircle className="h-3.5 w-3.5 mr-1.5" />
+                                      {getNextActionLabel(order.status)}
+                                    </Button>
                                   )}
                                 </div>
                               </CardContent>
