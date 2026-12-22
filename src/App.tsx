@@ -24,6 +24,7 @@ const DriverTracker = lazy(() => import("./pages/tracker/DriverTracker"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Products = lazy(() => import("./pages/Products"));
 const Orders = lazy(() => import("./pages/Orders"));
+const WhatsAppInbox = lazy(() => import("./pages/WhatsAppInbox"));
 const Deliveries = lazy(() => import("./pages/Deliveries"));
 const Users = lazy(() => import("./pages/Users"));
 const PDV = lazy(() => import("./pages/PDV"));
@@ -89,6 +90,7 @@ function App() {
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/products" element={<Products />} />
                   <Route path="/orders" element={<Orders />} />
+                  <Route path="/whatsapp" element={<WhatsAppInbox />} />
                   <Route path="/deliveries" element={<Deliveries />} />
                   <Route path="/settings" element={<TenantSettings />} />
                   <Route path="/users" element={<Users />} />

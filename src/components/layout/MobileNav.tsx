@@ -41,6 +41,11 @@ const navItems = [
     icon: ShoppingBag,
   },
   {
+    title: "Atendimento WhatsApp",
+    href: "/whatsapp",
+    icon: MessageSquare,
+  },
+  {
     title: "Movimentação",
     href: "/deliveries",
     icon: Bike,
