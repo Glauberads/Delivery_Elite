@@ -40,11 +40,6 @@ export function Header({ title }: HeaderProps) {
     saveCustomNotificationSound,
     clearCustomNotificationSound,
   } = useNotifications(notificationsEnabled, user?.id ?? "anonymous");
-  
-  // Log para debug das notificações
-  React.useEffect(() => {
-    console.log('Header notifications updated:', { count: notifications.length, unreadCount });
-  }, [notifications, unreadCount]);
 
   const handleNotificationClick = (notificationId: string) => {
     markAsRead(notificationId);

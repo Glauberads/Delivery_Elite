@@ -289,7 +289,6 @@ export function useNotifications(enabled = true, scopeKey = "global") {
 
     // Carregar pedidos pendentes do Supabase
     const loadPendingOrders = async () => {
-      console.log('Loading pending orders for notifications...');
       if (!user?.tenantId) return;
 
       const { data: orders, error } = await supabase
@@ -305,7 +304,6 @@ export function useNotifications(enabled = true, scopeKey = "global") {
       }
 
       if (orders) {
-        console.log('Found pending orders:', orders.length);
         const nextPendingIds = new Set(orders.map((order) => order.id));
         const visibleOrders = orders.filter(
           (order) => !dismissedNotificationIds.has(order.id)
@@ -334,7 +332,7 @@ export function useNotifications(enabled = true, scopeKey = "global") {
     loadPendingOrders();
     
     // Recarregar notificações a cada 30 segundos como fallback
-    const interval = setInterval(loadPendingOrders, 10000);
+    const interval = setInterval(loadPendingOrders, 30000);
 
     // Inscrever para mudanças nos pedidos
     const subscription = supabase
